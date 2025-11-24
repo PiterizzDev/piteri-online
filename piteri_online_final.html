@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Piteri</title>
+<style>
+body{font-family:Arial;background:#f2f2f2;margin:0;padding:0}
+header{background:#0b76ff;color:#fff;padding:12px;text-align:center;font-size:22px}
+.container{max-width:1100px;margin:20px auto;padding:10px}
+.card{background:#fff;padding:14px;border-radius:10px;box-shadow:0 4px 14px rgba(0,0,0,0.15);margin-bottom:14px}
+.part{display:flex;gap:12px;border:1px solid #ddd;padding:10px;border-radius:8px;margin-bottom:8px;background:#fafafa}
+#ia_log{height:220px;overflow:auto;border:1px solid #ddd;padding:8px;border-radius:8px;background:#fff}
+.hidden{display:none}
+input,button{padding:8px;border-radius:6px;border:1px solid #ccc}
+button{background:#0b76ff;color:#fff;border:none;cursor:pointer}
+</style>
+</head>
+<body>
+<header>Piteri – Catálogo Online</header>
+
+<div class="container">
+
+<div id="loginCard" class="card">
+<h3>Login</h3>
+<label>Usuário</label>
+<input id="loginUser" type="text" placeholder="piteri">
+<label>Senha</label>
+<input id="loginPass" type="password" placeholder="1234">
+<button id="doLogin">Entrar</button>
+</div>
+
+<div id="app" class="hidden">
+
+<div class="card">
+<h3>Pesquisar Peças</h3>
+<input id="search" type="text" placeholder="Digite o nome da peça...">
+<div id="partsList"></div>
+</div>
+
+<div class="card">
+<h3>Assistente IA</h3>
+<div id="ia_log"></div>
+<input id="ia_input" type="text" placeholder="Perguntar à IA...">
+<button id="ia_send">Enviar</button>
+</div>
+
+</div>
+</div>
+
+<script>
+const KEY_PARTS='piteri_parts_online';
+let parts=[];
+
+document.getElementById('doLogin').onclick=()=>{
+ if(loginUser.value==='piteri' && loginPass.value==='1234'){
+   loginCard.classList.add('hidden');
+   app.classList.remove('hidden');
+   loadParts(); renderParts();
+ } else alert("Login incorreto");
+};
+
+function loadParts(){
+ let d=localStorage.getItem(KEY_PARTS);
+ parts=d?JSON.parse(d):[];
+}
+function saveParts(){ localStorage.setItem(KEY_PARTS, JSON.stringify(parts)); }
+
+function renderParts(){
+ let q=search.value.toLowerCase();
+ let list=partsList; list.innerHTML='';
+ parts.filter(p=>p.name.toLowerCase().includes(q)).forEach(p=>{
+   let el=document.createElement('div');
+   el.className='part';
+   el.innerHTML=`<img src="${p.image}" width="60"><div><b>${p.name}</b><br>${p.code}</div>`;
+   list.appendChild(el);
+ });
+}
+search.oninput=renderParts;
+
+// ---- IA ----
+function logIA(msg,u=false){
+ ia_log.innerHTML+=`<div><b>${u?'Você':'IA'}:</b> ${msg}</div>`;
+ ia_log.scrollTop=ia_log.scrollHeight;
+}
+
+async function buscarImagemReal(termo){
+ const API_KEY = 'COLOQUE_SUA_PIXABAY_API_KEY_AQUI';
+ const url=`https://pixabay.com/api/?key=${API_KEY}&q=${encodeURIComponent(termo)}&image_type=photo&per_page=3`;
+ try{
+   const r=await fetch(url);
+   const d=await r.json();
+   if(d.hits && d.hits.length>0) return d.hits[0].webformatURL;
+ }catch(e){console.log(e);}
+ return "https://via.placeholder.com/150";
+}
+
+function generateCode(t){
+ return t.replace(/\s+/g,'').toUpperCase().slice(0,6)+"-"+Math.floor(Math.random()*9000+1000);
+}
+
+document.getElementById('ia_send').onclick=async()=>{
+ let q=ia_input.value.trim(); if(!q)return;
+ ia_input.value='';
+ logIA(q,true);
+
+ let f=parts.find(p=>p.name.toLowerCase().includes(q.toLowerCase()));
+ if(f){ logIA(`Peça encontrada: ${f.name} (${f.code})`); return;}
+
+ logIA("Criando peça e buscando imagem real...");
+ let img=await buscarImagemReal(q);
+ let novo={id:Date.now(),name:q,code:generateCode(q),brand:"IA",category:"Gerada",qty:1,desc:"Criada pela IA",image:img};
+ parts.unshift(novo);
+ saveParts(); renderParts();
+ logIA(`Peça criada: ${novo.name} - ${novo.code}`);
+ logIA("Imagem aplicada!");
+};
+</script>
+
+</body>
+</html>
